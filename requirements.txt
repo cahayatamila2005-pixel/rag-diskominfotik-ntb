@@ -6,3 +6,5 @@ requests
 
 # Aktif: dibutuhkan untuk mode "sentence-transformers"
 sentence-transformers
+
+supabase
