@@ -310,13 +310,6 @@ KB_FILE = BASE_DIR / "data" / "knowledge_ai_ntb.txt"
 # EFEK MENGETIK JAWABAN
 # ============================================================
 
-def stream_jawaban(teks, kecepatan=0.015):
-    """
-    Menampilkan jawaban secara bertahap seperti sedang diketik.
-    """
-    for karakter in str(teks):
-        yield karakter
-        time.sleep(kecepatan)
 
 
 
@@ -939,9 +932,15 @@ pipeline = load_pipeline(
 # FUNGSI MENAMPILKAN JAWABAN
 # =========================================================
 
+def stream_jawaban(teks, kecepatan=0.015):
+    for karakter in str(teks):
+        yield karakter
+        time.sleep(kecepatan)
+
 def render_answer(
     answer: str,
-    sources: list[dict]
+    sources: list[dict],
+    animate: bool = False
 ):
 
     # -----------------------------------------------------
@@ -1052,13 +1051,12 @@ def render_answer(
     # TAMPILKAN JAWABAN DENGAN EFEK MENGETIK
     # -----------------------------------------------------
 
-    st.write_stream(
-        stream_jawaban(
-            jawaban,
-            kecepatan=0.015
+    if animate:
+        st.write_stream(
+            stream_jawaban(jawaban, kecepatan=0.015)
         )
-    )
-
+    else:
+        st.markdown(jawaban)
 
     # -----------------------------------------------------
     # SUMBER
@@ -1285,7 +1283,8 @@ if question:
 
                 render_answer(
                     answer,
-                    sources
+                    sources,
+                    animate=True
                 )
 
 
