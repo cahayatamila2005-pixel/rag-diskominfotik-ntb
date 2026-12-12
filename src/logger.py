@@ -2,30 +2,51 @@
 """
 Modul pencatatan riwayat pertanyaan Tanya NTB.
 
-Menggunakan Supabase untuk penyimpanan bersama antara aplikasi Pengguna
-dan Admin. Jika Supabase belum dikonfigurasi, menggunakan CSV lokal.
+Supabase digunakan sebagai penyimpanan bersama antara aplikasi
+Pengguna dan Admin. CSV lokal digunakan sebagai alternatif
+jika Supabase belum dikonfigurasi.
 """
 
 import os
 import csv
 from datetime import datetime
 
+
+# =========================================================
+# KONFIGURASI CSV
+# =========================================================
+
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOG_PATH = os.path.join(BASE_DIR, "data", "question_log.csv")
 
-FIELDNAMES = ["waktu", "pertanyaan", "terjawab", "skor", "sumber"]
+FIELDNAMES = [
+    "waktu",
+    "pertanyaan",
+    "terjawab",
+    "skor",
+    "sumber"
+]
+
+
+# =========================================================
+# KONEKSI SUPABASE
+# =========================================================
 
 _supabase_client = None
 _supabase_initialized = False
 
 
 def _get_setting(name):
-    """Mengambil konfigurasi dari Streamlit Secrets atau environment."""
+    """Mengambil konfigurasi dari Streamlit Secrets."""
+
     try:
         import streamlit as st
+
         value = st.secrets.get(name)
+
         if value:
             return str(value)
+
     except Exception:
         pass
 
@@ -33,25 +54,31 @@ def _get_setting(name):
 
 
 def _get_supabase():
-    """Membuat koneksi Supabase jika URL dan key tersedia."""
+    """Membuat koneksi Supabase."""
+
     global _supabase_client, _supabase_initialized
 
     if _supabase_initialized:
         return _supabase_client
 
-    _supabase_initialized = True
-
     url = _get_setting("SUPABASE_URL")
     key = _get_setting("SUPABASE_KEY")
 
     if not url or not key:
+        _supabase_initialized = True
         return None
 
     from supabase import create_client
 
     _supabase_client = create_client(url, key)
+    _supabase_initialized = True
+
     return _supabase_client
 
+
+# =========================================================
+# MENYIMPAN RIWAYAT PERTANYAAN
+# =========================================================
 
 def log_question(
     question: str,
@@ -59,7 +86,7 @@ def log_question(
     score: float,
     source: str = ""
 ) -> None:
-    """Menyimpan pertanyaan ke Supabase atau CSV lokal."""
+    """Menyimpan riwayat pertanyaan ke Supabase atau CSV."""
 
     waktu = datetime.now().astimezone().isoformat()
 
@@ -68,21 +95,36 @@ def log_question(
         "pertanyaan": str(question),
         "terjawab": "Ya" if answered else "Tidak",
         "skor": round(float(score or 0), 3),
-        "sumber": str(source or ""),
+        "sumber": str(source or "")
     }
 
     client = _get_supabase()
 
+    # SIMPAN KE SUPABASE
     if client:
-        client.table("question_logs").insert(row).execute()
+        client.table("question_logs").insert(
+            row,
+            returning="minimal"
+        ).execute()
+
         return
 
+    # SIMPAN KE CSV JIKA SUPABASE TIDAK DIKONFIGURASI
     os.makedirs(os.path.dirname(LOG_PATH), exist_ok=True)
 
     file_exists = os.path.isfile(LOG_PATH)
 
-    with open(LOG_PATH, "a", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDNAMES)
+    with open(
+        LOG_PATH,
+        "a",
+        newline="",
+        encoding="utf-8"
+    ) as f:
+
+        writer = csv.DictWriter(
+            f,
+            fieldnames=FIELDNAMES
+        )
 
         if not file_exists:
             writer.writeheader()
@@ -90,11 +132,16 @@ def log_question(
         writer.writerow(row)
 
 
+# =========================================================
+# MEMBACA RIWAYAT PERTANYAAN
+# =========================================================
+
 def read_logs() -> list[dict]:
-    """Membaca riwayat pertanyaan dengan urutan terbaru terlebih dahulu."""
+    """Membaca riwayat dengan urutan terbaru terlebih dahulu."""
 
     client = _get_supabase()
 
+    # BACA DARI SUPABASE
     if client:
         response = (
             client.table("question_logs")
@@ -102,12 +149,20 @@ def read_logs() -> list[dict]:
             .order("waktu", desc=True)
             .execute()
         )
+
         return response.data or []
 
+    # BACA DARI CSV LOKAL
     if not os.path.isfile(LOG_PATH):
         return []
 
-    with open(LOG_PATH, "r", newline="", encoding="utf-8") as f:
+    with open(
+        LOG_PATH,
+        "r",
+        newline="",
+        encoding="utf-8"
+    ) as f:
+
         reader = csv.DictReader(f)
         rows = list(reader)
 
