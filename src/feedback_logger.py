@@ -1,38 +1,92 @@
-﻿"""
-Modul sederhana untuk mencatat feedback (like/dislike) warga terhadap
-jawaban chatbot. Berguna sebagai data evaluasi kuantitatif kualitas jawaban
-untuk laporan (Bab IV), dan membantu admin tahu jawaban mana yang perlu
-diperbaiki (banyak dislike).
+﻿
+"""
+Modul pencatatan feedback warga Tanya NTB.
+Supabase digunakan sebagai penyimpanan bersama antara
+halaman Pengguna dan Admin.
 """
 
 import os
-import csv
-from datetime import datetime
-
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FEEDBACK_PATH = os.path.join(BASE_DIR, "data", "feedback_log.csv")
-
-FIELDNAMES = ["waktu", "pertanyaan", "jawaban_singkat", "feedback"]
+import streamlit as st
+from supabase import create_client
 
 
-def log_feedback(question: str, answer_snippet: str, feedback: str) -> None:
-    file_exists = os.path.isfile(FEEDBACK_PATH)
-    with open(FEEDBACK_PATH, "a", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDNAMES)
-        if not file_exists:
-            writer.writeheader()
-        writer.writerow({
-            "waktu": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "pertanyaan": question,
-            "jawaban_singkat": answer_snippet[:200],
-            "feedback": feedback,
-        })
+_supabase_client = None
+_supabase_initialized = False
+
+
+def _get_setting(name):
+    """Mengambil konfigurasi dari Streamlit Secrets."""
+
+    try:
+        value = st.secrets.get(name)
+        if value:
+            return str(value)
+    except Exception:
+        pass
+
+    return os.getenv(name)
+
+
+def _get_supabase():
+    """Membuat koneksi Supabase."""
+
+    global _supabase_client, _supabase_initialized
+
+    if _supabase_initialized:
+        return _supabase_client
+
+    url = _get_setting("SUPABASE_URL")
+    key = _get_setting("SUPABASE_KEY")
+
+    if not url or not key:
+        _supabase_initialized = True
+        return None
+
+    _supabase_client = create_client(url, key)
+    _supabase_initialized = True
+
+    return _supabase_client
+
+
+def log_feedback(
+    question: str,
+    answer_snippet: str,
+    feedback: str
+) -> bool:
+    """Menyimpan feedback warga ke Supabase."""
+
+    if feedback not in ("like", "dislike"):
+        raise ValueError("Jenis feedback tidak valid.")
+
+    client = _get_supabase()
+
+    if client is None:
+        raise RuntimeError("Koneksi Supabase belum tersedia.")
+
+    row = {
+        "pertanyaan": str(question),
+        "jawaban_singkat": str(answer_snippet)[:200],
+        "feedback": feedback
+    }
+
+    client.table("feedback_logs").insert(row).execute()
+
+    return True
 
 
 def read_feedback_logs() -> list[dict]:
-    if not os.path.isfile(FEEDBACK_PATH):
+    """Membaca feedback terbaru dari Supabase."""
+
+    client = _get_supabase()
+
+    if client is None:
         return []
-    with open(FEEDBACK_PATH, "r", newline="", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        rows = list(reader)
-    return list(reversed(rows))
+
+    response = (
+        client.table("feedback_logs")
+        .select("*")
+        .order("waktu", desc=True)
+        .execute()
+    )
+
+    return response.data or []
