@@ -1323,12 +1323,8 @@ if question:
                     }
                 )
 
-                # Tampilkan tombol penilaian
-                tampilkan_feedback(
-                    question,
-                    answer,
-                    feedback_key
-                )
+                
+             
 
             except Exception as e:
                 st.error(
