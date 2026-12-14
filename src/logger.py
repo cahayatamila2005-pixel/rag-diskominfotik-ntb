@@ -136,34 +136,44 @@ def log_question(
 # MEMBACA RIWAYAT PERTANYAAN
 # =========================================================
 
+
 def read_logs() -> list[dict]:
-    """Membaca riwayat dengan urutan terbaru terlebih dahulu."""
+    """Membaca riwayat dari Supabase, dengan CSV sebagai cadangan."""
 
-    client = _get_supabase()
+    # Coba membaca dari Supabase
+    try:
+        client = _get_supabase()
 
-    # BACA DARI SUPABASE
-    if client:
-        response = (
-            client.table("question_logs")
-            .select("*")
-            .order("waktu", desc=True)
-            .execute()
-        )
+        if client:
+            response = (
+                client.table("question_logs")
+                .select("*")
+                .order("waktu", desc=True)
+                .execute()
+            )
 
-        return response.data or []
+            return response.data or []
 
-    # BACA DARI CSV LOKAL
+    except Exception as e:
+        print(f"Gagal membaca riwayat dari Supabase: {e}")
+
+    # Jika Supabase tidak tersedia atau mengalami error,
+    # gunakan CSV lokal sebagai cadangan.
     if not os.path.isfile(LOG_PATH):
         return []
 
-    with open(
-        LOG_PATH,
-        "r",
-        newline="",
-        encoding="utf-8"
-    ) as f:
+    try:
+        with open(
+            LOG_PATH,
+            "r",
+            newline="",
+            encoding="utf-8"
+        ) as f:
+            reader = csv.DictReader(f)
+            rows = list(reader)
 
-        reader = csv.DictReader(f)
-        rows = list(reader)
+        return list(reversed(rows))
 
-    return list(reversed(rows))
+    except Exception as e:
+        print(f"Gagal membaca riwayat dari CSV: {e}")
+        return []
