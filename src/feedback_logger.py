@@ -2,8 +2,8 @@
 """
 Modul pencatatan feedback warga Tanya NTB.
 
-Supabase digunakan sebagai penyimpanan bersama antara
-halaman Pengguna dan Admin.
+Pengguna menyimpan feedback menggunakan SUPABASE_KEY.
+Admin membaca feedback menggunakan SUPABASE_SECRET_KEY.
 """
 
 import os
@@ -14,26 +14,48 @@ from supabase import create_client
 _supabase_client = None
 _supabase_initialized = False
 
+_admin_supabase_client = None
+_admin_supabase_initialized = False
+
 
 def _get_setting(name):
     """Mengambil konfigurasi dari Streamlit Secrets."""
 
     try:
         value = st.secrets.get(name)
-
         if value:
             return str(value)
-
     except Exception:
         pass
 
     return os.getenv(name)
 
 
-def _get_supabase():
-    """Membuat koneksi Supabase."""
+def _get_supabase(admin=False):
+    """Membuat koneksi Supabase Pengguna atau Admin."""
 
     global _supabase_client, _supabase_initialized
+    global _admin_supabase_client, _admin_supabase_initialized
+
+    if admin:
+        if _admin_supabase_initialized:
+            return _admin_supabase_client
+
+        url = _get_setting("SUPABASE_URL")
+        key = _get_setting("SUPABASE_SECRET_KEY")
+
+        if not url or not key:
+            _admin_supabase_initialized = True
+            return None
+
+        try:
+            _admin_supabase_client = create_client(url, key)
+            _admin_supabase_initialized = True
+            return _admin_supabase_client
+        except Exception as e:
+            print(f"Gagal menghubungkan Supabase Admin: {e}")
+            _admin_supabase_initialized = True
+            return None
 
     if _supabase_initialized:
         return _supabase_client
@@ -49,9 +71,8 @@ def _get_supabase():
         _supabase_client = create_client(url, key)
         _supabase_initialized = True
         return _supabase_client
-
     except Exception as e:
-        print(f"Gagal menghubungkan ke Supabase: {e}")
+        print(f"Gagal menghubungkan Supabase: {e}")
         _supabase_initialized = True
         return None
 
@@ -85,11 +106,11 @@ def log_feedback(
     return True
 
 
-def read_feedback_logs() -> list[dict]:
-    """Membaca feedback terbaru dari Supabase dengan aman."""
+def read_feedback_logs(admin=False) -> list[dict]:
+    """Membaca feedback dari Supabase."""
 
     try:
-        client = _get_supabase()
+        client = _get_supabase(admin=admin)
 
         if client is None:
             return []

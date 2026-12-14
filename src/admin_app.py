@@ -18,7 +18,14 @@ from logger import read_logs
 from feedback_logger import read_feedback_logs
 from github_sync import sync_to_github
 
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
+try:
+    ADMIN_PASSWORD = st.secrets.get("ADMIN_PASSWORD", "")
+except Exception:
+    ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+
+if not ADMIN_PASSWORD:
+    st.error("ADMIN_PASSWORD belum dikonfigurasi di Streamlit Secrets.")
+    st.stop()
 
 st.set_page_config(page_title="Panel Admin — Tanya NTB", page_icon="🔐", layout="centered")
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
@@ -209,7 +216,7 @@ with tab_edit:
 with tab_log:
     st.markdown("#### Riwayat Pertanyaan Warga")
 
-    logs = read_logs()
+    logs = read_logs(admin=True)
 
     if not logs:
         st.info("Belum ada pertanyaan yang masuk dari warga.")
@@ -247,7 +254,7 @@ with tab_log:
     st.divider()
     st.markdown("#### 👍👎 Feedback Warga terhadap Jawaban")
 
-    feedback_logs = read_feedback_logs()
+    feedback_logs = read_feedback_logs(admin=True)
     if not feedback_logs:
         st.info("Belum ada feedback yang masuk dari warga.")
     else:
@@ -275,60 +282,106 @@ with tab_log:
 with tab_grafik:
     st.markdown("#### Grafik & Statistik")
 
-    logs = read_logs()
+    # Membaca riwayat pertanyaan dengan aman
+    try:
+        logs = read_logs(admin=True) or []
+    except Exception as e:
+        logs = []
+        st.warning(f"Riwayat pertanyaan gagal dibaca: {e}")
 
     if not logs:
         st.info("Belum ada data pertanyaan untuk ditampilkan sebagai grafik.")
     else:
-        tanggal_counter = Counter(r["waktu"][:10] for r in logs)
-        tanggal_sorted = dict(sorted(tanggal_counter.items()))
-        df_tanggal = pd.DataFrame(
-            {"Jumlah Pertanyaan": list(tanggal_sorted.values())},
-            index=list(tanggal_sorted.keys()),
-        )
-        st.markdown("##### 📅 Jumlah Pertanyaan per Hari")
-        st.line_chart(df_tanggal)
+        # Membersihkan data waktu
+        df_logs = pd.DataFrame(logs)
 
-        id_to_category = {e.id: e.category for e in entries}
+        if "waktu" not in df_logs.columns:
+            df_logs["waktu"] = None
+
+        df_logs["tanggal"] = pd.to_datetime(
+            df_logs["waktu"], errors="coerce"
+        ).dt.strftime("%Y-%m-%d")
+
+        df_valid = df_logs.dropna(subset=["tanggal"])
+
+        if not df_valid.empty:
+            tanggal_counter = df_valid["tanggal"].value_counts().sort_index()
+
+            st.markdown("##### 📅 Jumlah Pertanyaan per Hari")
+            st.line_chart(tanggal_counter)
+        else:
+            st.info("Belum ada tanggal pertanyaan yang valid.")
+
+        # Statistik kategori
+        id_to_category = {
+            e.id: e.category for e in entries
+        }
+
         kategori_counter = Counter()
+
         for r in logs:
-            sumber = r.get("sumber", "")
+            sumber = str(r.get("sumber") or "").strip()
+
             if sumber:
                 kb_id = sumber.split(" - ")[0].strip()
                 kategori = id_to_category.get(kb_id, "Lainnya")
             else:
                 kategori = "Tidak Terjawab"
+
             kategori_counter[kategori] += 1
 
-        df_kategori = pd.DataFrame(
-            {"Jumlah": list(kategori_counter.values())},
-            index=list(kategori_counter.keys()),
-        )
-        st.markdown("##### 🏷️ Kategori Paling Sering Ditanya")
-        st.bar_chart(df_kategori)
+        if kategori_counter:
+            st.markdown("##### 🏷️ Kategori Paling Sering Ditanya")
+            st.bar_chart(pd.Series(kategori_counter, name="Jumlah"))
 
-        total_logs = len(logs)
-        terjawab_logs = sum(1 for r in logs if r["terjawab"] == "Ya")
-        tidak_terjawab_logs = total_logs - terjawab_logs
-
-        df_status = pd.DataFrame(
-            {"Jumlah": [terjawab_logs, tidak_terjawab_logs]},
-            index=["Terjawab", "Tidak Terjawab"],
+        # Statistik status jawaban
+        terjawab_logs = sum(
+            1 for r in logs
+            if str(r.get("terjawab", "")).strip().lower() == "ya"
         )
+
+        tidak_terjawab_logs = len(logs) - terjawab_logs
+
         st.markdown("##### ✅❌ Rasio Pertanyaan Terjawab vs Tidak")
-        st.bar_chart(df_status)
-
-    feedback_logs = read_feedback_logs()
-    if feedback_logs:
-        st.divider()
-        suka = sum(1 for r in feedback_logs if r["feedback"] == "like")
-        tidak_suka = len(feedback_logs) - suka
-        df_feedback = pd.DataFrame(
-            {"Jumlah": [suka, tidak_suka]},
-            index=["👍 Suka", "👎 Tidak Suka"],
+        st.bar_chart(
+            pd.Series(
+                {
+                    "Terjawab": terjawab_logs,
+                    "Tidak Terjawab": tidak_terjawab_logs
+                },
+                name="Jumlah"
+            )
         )
-        st.markdown("##### 👍👎 Distribusi Feedback Warga")
-        st.bar_chart(df_feedback)
+
+    # Statistik feedback
+    st.divider()
+    st.markdown("##### 👍👎 Distribusi Feedback Warga")
+
+    try:
+        feedback_logs = read_feedback_logs(admin=True) or []
+
+        if feedback_logs:
+            suka = sum(
+                1 for r in feedback_logs
+                if str(r.get("feedback", "")).lower() == "like"
+            )
+            tidak_suka = len(feedback_logs) - suka
+
+            st.bar_chart(
+                pd.Series(
+                    {
+                        "Suka": suka,
+                        "Tidak Suka": tidak_suka
+                    },
+                    name="Jumlah"
+                )
+            )
+        else:
+            st.info("Belum ada data feedback warga.")
+
+    except Exception as e:
+        st.warning(f"Data feedback belum dapat ditampilkan: {e}")
+
 
 with tab_backup:
     st.markdown("#### Backup & Restore Data")
@@ -355,3 +408,4 @@ with tab_backup:
             restore_backup(KB_PATH, target_backup["path"])
             simpan_dan_tampilkan_status(f"Berhasil dipulihkan ke kondisi {target_backup['waktu']}.")
             st.rerun()
+

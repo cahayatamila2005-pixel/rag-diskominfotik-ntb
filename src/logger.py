@@ -35,6 +35,9 @@ FIELDNAMES = [
 _supabase_client = None
 _supabase_initialized = False
 
+_admin_supabase_client = None
+_admin_supabase_initialized = False
+
 
 def _get_setting(name):
     """Mengambil konfigurasi dari Streamlit Secrets."""
@@ -53,10 +56,34 @@ def _get_setting(name):
     return os.getenv(name)
 
 
-def _get_supabase():
-    """Membuat koneksi Supabase."""
+def _get_supabase(admin=False):
+    """Membuat koneksi Supabase untuk Pengguna atau Admin."""
 
     global _supabase_client, _supabase_initialized
+    global _admin_supabase_client, _admin_supabase_initialized
+
+    if admin:
+        if _admin_supabase_initialized:
+            return _admin_supabase_client
+
+        url = _get_setting("SUPABASE_URL")
+        key = _get_setting("SUPABASE_SECRET_KEY")
+
+        if not url or not key:
+            _admin_supabase_initialized = True
+            return None
+
+        try:
+            from supabase import create_client
+
+            _admin_supabase_client = create_client(url, key)
+            _admin_supabase_initialized = True
+            return _admin_supabase_client
+
+        except Exception as e:
+            print(f"Gagal menghubungkan Supabase Admin: {e}")
+            _admin_supabase_initialized = True
+            return None
 
     if _supabase_initialized:
         return _supabase_client
@@ -68,12 +95,18 @@ def _get_supabase():
         _supabase_initialized = True
         return None
 
-    from supabase import create_client
+    try:
+        from supabase import create_client
 
-    _supabase_client = create_client(url, key)
-    _supabase_initialized = True
+        _supabase_client = create_client(url, key)
+        _supabase_initialized = True
+        return _supabase_client
 
-    return _supabase_client
+    except Exception as e:
+        print(f"Gagal menghubungkan Supabase: {e}")
+        _supabase_initialized = True
+        return None
+
 
 
 # =========================================================
@@ -137,12 +170,17 @@ def log_question(
 # =========================================================
 
 
-def read_logs() -> list[dict]:
-    """Membaca riwayat dari Supabase, dengan CSV sebagai cadangan."""
 
-    # Coba membaca dari Supabase
+def read_logs(admin: bool = False) -> list[dict]:
+    """Membaca riwayat dari Supabase.
+
+    Admin menggunakan Secret Key khusus.
+    Pengguna tetap menggunakan SUPABASE_KEY.
+    CSV hanya menjadi cadangan untuk pembacaan biasa.
+    """
+
     try:
-        client = _get_supabase()
+        client = _get_supabase(admin=admin)
 
         if client:
             response = (
@@ -154,11 +192,17 @@ def read_logs() -> list[dict]:
 
             return response.data or []
 
+        if admin:
+            print("Koneksi Supabase Admin belum tersedia.")
+            return []
+
     except Exception as e:
         print(f"Gagal membaca riwayat dari Supabase: {e}")
 
-    # Jika Supabase tidak tersedia atau mengalami error,
-    # gunakan CSV lokal sebagai cadangan.
+        if admin:
+            return []
+
+    # CSV hanya digunakan sebagai cadangan untuk pembacaan biasa.
     if not os.path.isfile(LOG_PATH):
         return []
 
