@@ -1,4 +1,4 @@
-﻿
+
 """
 Modul pencatatan feedback warga Tanya NTB.
 
@@ -119,15 +119,22 @@ def log_feedback(
     ).execute()
 
     return True
-
-
 def read_feedback_logs(admin=False) -> list[dict]:
-    """Membaca feedback dari Supabase."""
+    """Membaca feedback dari Supabase dan menampilkan error jika gagal."""
 
     try:
         client = _get_supabase(admin=admin)
 
         if client is None:
+            pesan = (
+                "Koneksi Supabase Admin tidak tersedia. "
+                "Periksa SUPABASE_URL dan SUPABASE_SECRET_KEY "
+                "pada Streamlit Secrets aplikasi Admin."
+                if admin
+                else "Koneksi Supabase Pengguna tidak tersedia."
+            )
+            print(pesan)
+            st.error(pesan)
             return []
 
         response = (
@@ -137,8 +144,15 @@ def read_feedback_logs(admin=False) -> list[dict]:
             .execute()
         )
 
-        return response.data or []
+        data = response.data or []
+        print(f"Berhasil membaca {len(data)} feedback dari Supabase.")
+        return data
 
     except Exception as e:
-        print(f"Gagal membaca feedback dari Supabase: {e}")
+        pesan = (
+            f"Gagal membaca feedback dari Supabase: "
+            f"{type(e).__name__}: {e}"
+        )
+        print(pesan)
+        st.error(pesan)
         return []
