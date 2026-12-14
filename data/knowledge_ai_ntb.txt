@@ -137,6 +137,18 @@ PLUT berperan sebagai pusat layanan satu pintu (one-stop service) untuk mempermu
 
 **Keywords:** plut, layanan usaha, bantuan umkm, konsultasi usaha, pendampingan usaha, perizinan usaha
 
+### KB-130: SPAB (Sistem Pengelolaan Aset)
+
+**Pertanyaan:**
+- Apa itu SPAB?
+- Bagaimana cara mengelola aset daerah?
+- SPAB untuk apa?
+
+**Jawaban:**
+SPAB (Sistem Pengelolaan Aset Barang) adalah sistem yang dikelola oleh BPKAD untuk mengelola dan memantau aset barang milik daerah. Sistem ini membantu dalam inventarisasi, pemeliharaan, dan pelaporan aset daerah secara digital.
+
+**Keywords:** SPAB digunakan oleh instansi pemerintah untuk mengelola aset daerah secara efisien dan transparan.
+
 ## KATEGORI 2: KONTAK & LOKASI
 
 ### KB-012: Kontak Pemerintah Provinsi NTB
@@ -1934,6 +1946,16 @@ Infrastruktur digital merupakan berbagai perangkat, jaringan, server, pusat data
 Jaringan internet mendukung komunikasi, pertukaran data, akses aplikasi, dan penggunaan berbagai layanan digital dalam lingkungan pemerintahan.
 
 **Keywords:** jaringan internet, jaringan pemerintah, internet, konektivitas, TIK
+
+### KB-129: Layanan Publik
+
+**Pertanyaan:**
+- Apa itu NTB Care?
+
+**Jawaban:**
+NTB Care merupakan layanan pengaduan masyarakat Provinsi Nusa Tenggara Barat yang digunakan untuk menyampaikan aspirasi, keluhan, dan laporan terkait pelayanan publik. Melalui layanan ini, masyarakat dapat menyampaikan permasalahan yang dialami agar dapat diteruskan kepada instansi terkait untuk ditindaklanjuti.
+
+**Keywords:** NTB Care, pengaduan masyarakat, layanan pengaduan, aspirasi masyarakat, keluhan warga
 
 ## KATEGORI 36: STRUKTUR DAN UNIT KERJA
 
