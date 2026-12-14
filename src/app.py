@@ -15,6 +15,7 @@ import streamlit as st
 from styles import CUSTOM_CSS, skor_ke_kelas
 from pipeline_loader import load_pipeline
 from logger import log_question
+from feedback_logger import log_feedback
 
 
 # =========================================================
@@ -387,7 +388,48 @@ def pertanyaan_valid(teks):
         return False
 
     return True
+# =========================================================
+# FEEDBACK JAWABAN CHATBOT
+# =========================================================
 
+def tampilkan_feedback(question, answer, feedback_key):
+
+    if "feedback_terkirim" not in st.session_state:
+        st.session_state.feedback_terkirim = set()
+
+    if feedback_key in st.session_state.feedback_terkirim:
+        st.caption("Terima kasih atas penilaian Anda! 😊")
+        return
+
+    st.caption("Apakah jawaban ini membantu?")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        if st.button(
+            "👍 Membantu",
+            key=f"{feedback_key}_like",
+            use_container_width=True
+        ):
+            try:
+                log_feedback(question, answer[:500], "like")
+                st.session_state.feedback_terkirim.add(feedback_key)
+                st.rerun()
+            except Exception as e:
+                st.error(f"Feedback gagal disimpan: {e}")
+
+    with col2:
+        if st.button(
+            "👎 Kurang sesuai",
+            key=f"{feedback_key}_dislike",
+            use_container_width=True
+        ):
+            try:
+                log_feedback(question, answer[:500], "dislike")
+                st.session_state.feedback_terkirim.add(feedback_key)
+                st.rerun()
+            except Exception as e:
+                st.error(f"Feedback gagal disimpan: {e}")
 
 # =========================================================
 # BACA KNOWLEDGE BASE
@@ -1154,27 +1196,25 @@ if "messages" not in st.session_state:
 # TAMPILKAN RIWAYAT CHAT
 # =========================================================
 
-for msg in st.session_state.messages:
-
-    with st.chat_message(
-        msg["role"]
-    ):
-
+for message_index, msg in enumerate(st.session_state.messages):
+    with st.chat_message(msg["role"]):
         if msg["role"] == "assistant":
+            render_answer(msg["content"], msg.get("sources", []))
 
-            render_answer(
-                msg["content"],
-                msg.get(
-                    "sources",
-                    []
+            question_for_feedback = msg.get("question")
+            feedback_key = msg.get(
+                "feedback_key",
+                f"feedback_message_{message_index}"
+            )
+
+            if question_for_feedback:
+                tampilkan_feedback(
+                    question_for_feedback,
+                    msg["content"],
+                    feedback_key
                 )
-            )
-
         else:
-
-            st.write(
-                msg["content"]
-            )
+            st.write(msg["content"])
 
 
 # =========================================================
@@ -1203,19 +1243,100 @@ if pertanyaan_dipilih:
 # PROSES PERTANYAAN
 # =========================================================
 
+
+# =========================================================
+# PROSES PERTANYAAN
+# =========================================================
+
 if question:
 
-    # -----------------------------------------------------
-    # SIMPAN PERTANYAAN
-    # -----------------------------------------------------
+    # Tampilkan pertanyaan pengguna
+    with st.chat_message("user"):
+        st.write(question)
 
-    st.session_state.messages.append(
-        {
-            "role": "user",
-            "content": question
-        }
-    )
+    # Proses jawaban chatbot
+    with st.chat_message("assistant"):
 
+        with st.spinner("🔎 Sedang mencari informasi..."):
+
+            try:
+                llm_config = get_llm_config()
+
+                result = pipeline.generate_answer(
+                    question,
+                    top_k=TOP_K,
+                    **llm_config,
+                )
+
+                answer = result.get(
+                    "answer",
+                    "Maaf, sistem tidak menemukan jawaban."
+                )
+
+                sources = result.get("sources", [])
+
+                # Tampilkan jawaban dengan efek mengetik
+                render_answer(
+                    answer,
+                    sources,
+                    animate=True
+                )
+
+                # Status jawaban
+                terjawab = (
+                    "tidak menemukan" not in answer.lower()
+                )
+
+                # Ambil skor tertinggi
+                if sources:
+                    skor_teratas = sources[0].get("score", 0.0)
+                else:
+                    skor_teratas = 0.0
+
+                # Ambil sumber utama
+                if terjawab and sources:
+                    sumber_teratas = sources[0].get("source", "")
+                else:
+                    sumber_teratas = ""
+
+                # Simpan riwayat pertanyaan
+                log_question(
+                    question,
+                    terjawab,
+                    skor_teratas,
+                    sumber_teratas
+                )
+
+                # Buat identitas feedback
+                feedback_key = (
+                    f"feedback_message_{len(st.session_state.messages)}"
+                )
+
+                # Simpan jawaban ke riwayat chat
+                st.session_state.messages.append(
+                    {
+                        "role": "assistant",
+                        "content": answer,
+                        "sources": sources,
+                        "question": question,
+                        "feedback_key": feedback_key
+                    }
+                )
+
+                # Tampilkan tombol penilaian
+                tampilkan_feedback(
+                    question,
+                    answer,
+                    feedback_key
+                )
+
+            except Exception as e:
+                st.error(
+                    "Maaf, terjadi kesalahan saat memproses pertanyaan."
+                )
+
+                with st.expander("Detail error"):
+                    st.code(str(e))
 
     # -----------------------------------------------------
     # TAMPILKAN PERTANYAAN
