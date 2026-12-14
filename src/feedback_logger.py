@@ -1,6 +1,7 @@
 ﻿
 """
 Modul pencatatan feedback warga Tanya NTB.
+
 Supabase digunakan sebagai penyimpanan bersama antara
 halaman Pengguna dan Admin.
 """
@@ -19,8 +20,10 @@ def _get_setting(name):
 
     try:
         value = st.secrets.get(name)
+
         if value:
             return str(value)
+
     except Exception:
         pass
 
@@ -42,10 +45,15 @@ def _get_supabase():
         _supabase_initialized = True
         return None
 
-    _supabase_client = create_client(url, key)
-    _supabase_initialized = True
+    try:
+        _supabase_client = create_client(url, key)
+        _supabase_initialized = True
+        return _supabase_client
 
-    return _supabase_client
+    except Exception as e:
+        print(f"Gagal menghubungkan ke Supabase: {e}")
+        _supabase_initialized = True
+        return None
 
 
 def log_feedback(
@@ -69,24 +77,32 @@ def log_feedback(
         "feedback": feedback
     }
 
-    client.table("feedback_logs").insert(row).execute()
+    client.table("feedback_logs").insert(
+        row,
+        returning="minimal"
+    ).execute()
 
     return True
 
 
 def read_feedback_logs() -> list[dict]:
-    """Membaca feedback terbaru dari Supabase."""
+    """Membaca feedback terbaru dari Supabase dengan aman."""
 
-    client = _get_supabase()
+    try:
+        client = _get_supabase()
 
-    if client is None:
+        if client is None:
+            return []
+
+        response = (
+            client.table("feedback_logs")
+            .select("*")
+            .order("waktu", desc=True)
+            .execute()
+        )
+
+        return response.data or []
+
+    except Exception as e:
+        print(f"Gagal membaca feedback dari Supabase: {e}")
         return []
-
-    response = (
-        client.table("feedback_logs")
-        .select("*")
-        .order("waktu", desc=True)
-        .execute()
-    )
-
-    return response.data or []
