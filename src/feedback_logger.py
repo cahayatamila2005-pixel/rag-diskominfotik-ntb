@@ -31,18 +31,28 @@ def _get_setting(name):
     return os.getenv(name)
 
 
+
 def _get_supabase(admin=False):
     """Membuat koneksi Supabase Pengguna atau Admin."""
 
     global _supabase_client, _supabase_initialized
     global _admin_supabase_client, _admin_supabase_initialized
 
+    # =====================================================
+    # KONEKSI KHUSUS ADMIN (MENGGUNAKAN SECRET KEY)
+    # =====================================================
     if admin:
         if _admin_supabase_initialized:
             return _admin_supabase_client
 
         url = _get_setting("SUPABASE_URL")
         key = _get_setting("SUPABASE_SECRET_KEY")
+
+        print(
+            "KONFIGURASI SUPABASE ADMIN:",
+            "URL tersedia =", bool(url),
+            "| SECRET KEY tersedia =", bool(key)
+        )
 
         if not url or not key:
             _admin_supabase_initialized = True
@@ -51,12 +61,17 @@ def _get_supabase(admin=False):
         try:
             _admin_supabase_client = create_client(url, key)
             _admin_supabase_initialized = True
+            print("Koneksi Supabase Admin berhasil dibuat.")
             return _admin_supabase_client
+
         except Exception as e:
             print(f"Gagal menghubungkan Supabase Admin: {e}")
             _admin_supabase_initialized = True
             return None
 
+    # =====================================================
+    # KONEKSI PENGGUNA (MENGGUNAKAN ANON/PUBLISHABLE KEY)
+    # =====================================================
     if _supabase_initialized:
         return _supabase_client
 
@@ -71,11 +86,11 @@ def _get_supabase(admin=False):
         _supabase_client = create_client(url, key)
         _supabase_initialized = True
         return _supabase_client
+
     except Exception as e:
         print(f"Gagal menghubungkan Supabase: {e}")
         _supabase_initialized = True
         return None
-
 
 def log_feedback(
     question: str,
