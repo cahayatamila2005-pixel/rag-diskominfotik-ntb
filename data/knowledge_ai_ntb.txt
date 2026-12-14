@@ -39,20 +39,6 @@ Anda dapat mengakses JDIH melalui portal ini untuk mencari, membaca, dan mengund
 
 **Keywords:** jdih, hukum, peraturan, dokumentasi hukum, produk hukum
 
-### KB-007: SPAB (Sistem Pengelolaan Aset)
-
-**Pertanyaan:**
-- Apa itu SPAB?
-- Bagaimana cara mengelola aset daerah?
-- SPAB untuk apa?
-
-**Jawaban:**
-SPAB (Sistem Pengelolaan Aset Barang) adalah sistem yang dikelola oleh BPKAD untuk mengelola dan memantau aset barang milik daerah. Sistem ini membantu dalam inventarisasi, pemeliharaan, dan pelaporan aset daerah secara digital.
-
-SPAB digunakan oleh instansi pemerintah untuk mengelola aset daerah secara efisien dan transparan.
-
-**Keywords:** spab, aset, barang daerah, pengelolaan aset
-
 ### KB-008: ESENSI (Elektronik Presensi NTB)
 
 **Pertanyaan:**
