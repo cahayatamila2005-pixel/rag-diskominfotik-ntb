@@ -1187,9 +1187,16 @@ def render_answer(
 # SESSION STATE
 # =========================================================
 
-if "messages" not in st.session_state:
 
+# =========================================================
+# SESSION STATE
+# =========================================================
+
+if "messages" not in st.session_state:
     st.session_state.messages = []
+
+if "feedback_terkirim" not in st.session_state:
+    st.session_state.feedback_terkirim = set()
 
 
 # =========================================================
@@ -1197,11 +1204,18 @@ if "messages" not in st.session_state:
 # =========================================================
 
 for message_index, msg in enumerate(st.session_state.messages):
+
     with st.chat_message(msg["role"]):
+
         if msg["role"] == "assistant":
-            render_answer(msg["content"], msg.get("sources", []))
+
+            render_answer(
+                msg["content"],
+                msg.get("sources", [])
+            )
 
             question_for_feedback = msg.get("question")
+
             feedback_key = msg.get(
                 "feedback_key",
                 f"feedback_message_{message_index}"
@@ -1213,13 +1227,10 @@ for message_index, msg in enumerate(st.session_state.messages):
                     msg["content"],
                     feedback_key
                 )
+
         else:
             st.write(msg["content"])
 
-
-# =========================================================
-# INPUT PERTANYAAN
-# =========================================================
 
 # =========================================================
 # INPUT PERTANYAAN
@@ -1230,18 +1241,12 @@ question = st.chat_input(
 )
 
 
-# ---------------------------------------------------------
+# =========================================================
 # PERTANYAAN DARI TOMBOL CONTOH
-# ---------------------------------------------------------
+# =========================================================
 
 if pertanyaan_dipilih:
-
     question = pertanyaan_dipilih
-
-
-# =========================================================
-# PROSES PERTANYAAN
-# =========================================================
 
 
 # =========================================================
@@ -1250,16 +1255,31 @@ if pertanyaan_dipilih:
 
 if question:
 
-    # Tampilkan pertanyaan pengguna
+    # -----------------------------------------------------
+    # SIMPAN DAN TAMPILKAN PERTANYAAN PENGGUNA
+    # -----------------------------------------------------
+
+    st.session_state.messages.append(
+        {
+            "role": "user",
+            "content": question
+        }
+    )
+
     with st.chat_message("user"):
         st.write(question)
 
-    # Proses jawaban chatbot
+
+    # -----------------------------------------------------
+    # PROSES JAWABAN CHATBOT
+    # -----------------------------------------------------
+
     with st.chat_message("assistant"):
 
         with st.spinner("🔎 Sedang mencari informasi..."):
 
             try:
+
                 llm_config = get_llm_config()
 
                 result = pipeline.generate_answer(
@@ -1273,33 +1293,62 @@ if question:
                     "Maaf, sistem tidak menemukan jawaban."
                 )
 
-                sources = result.get("sources", [])
+                sources = result.get(
+                    "sources",
+                    []
+                )
 
-                # Tampilkan jawaban dengan efek mengetik
+
+                # -----------------------------------------
+                # TAMPILKAN JAWABAN DENGAN EFEK MENGETIK
+                # -----------------------------------------
+
                 render_answer(
                     answer,
                     sources,
                     animate=True
                 )
 
-                # Status jawaban
+
+                # -----------------------------------------
+                # STATUS JAWABAN
+                # -----------------------------------------
+
                 terjawab = (
                     "tidak menemukan" not in answer.lower()
                 )
 
-                # Ambil skor tertinggi
+
+                # -----------------------------------------
+                # AMBIL SKOR TERTINGGI
+                # -----------------------------------------
+
                 if sources:
-                    skor_teratas = sources[0].get("score", 0.0)
+                    skor_teratas = sources[0].get(
+                        "score",
+                        0.0
+                    )
                 else:
                     skor_teratas = 0.0
 
-                # Ambil sumber utama
+
+                # -----------------------------------------
+                # AMBIL SUMBER UTAMA
+                # -----------------------------------------
+
                 if terjawab and sources:
-                    sumber_teratas = sources[0].get("source", "")
+                    sumber_teratas = sources[0].get(
+                        "source",
+                        ""
+                    )
                 else:
                     sumber_teratas = ""
 
-                # Simpan riwayat pertanyaan
+
+                # -----------------------------------------
+                # SIMPAN LOG PERTANYAAN
+                # -----------------------------------------
+
                 log_question(
                     question,
                     terjawab,
@@ -1307,12 +1356,20 @@ if question:
                     sumber_teratas
                 )
 
-                # Buat identitas feedback
+
+                # -----------------------------------------
+                # BUAT IDENTITAS FEEDBACK
+                # -----------------------------------------
+
                 feedback_key = (
                     f"feedback_message_{len(st.session_state.messages)}"
                 )
 
-                # Simpan jawaban ke riwayat chat
+
+                # -----------------------------------------
+                # SIMPAN JAWABAN KE RIWAYAT CHAT
+                # -----------------------------------------
+
                 st.session_state.messages.append(
                     {
                         "role": "assistant",
@@ -1323,179 +1380,26 @@ if question:
                     }
                 )
 
-                
-             
+
+                # -----------------------------------------
+                # TAMPILKAN FEEDBACK
+                # -----------------------------------------
+
+                tampilkan_feedback(
+                    question,
+                    answer,
+                    feedback_key
+                )
+
 
             except Exception as e:
+
                 st.error(
                     "Maaf, terjadi kesalahan saat memproses pertanyaan."
                 )
 
                 with st.expander("Detail error"):
                     st.code(str(e))
-
-    # -----------------------------------------------------
-    # TAMPILKAN PERTANYAAN
-    # -----------------------------------------------------
-
-    with st.chat_message(
-        "user"
-    ):
-
-        st.write(
-            question
-        )
-
-
-    # -----------------------------------------------------
-    # JAWABAN
-    # -----------------------------------------------------
-
-    with st.chat_message(
-        "assistant"
-    ):
-
-        with st.spinner(
-            "🔎 Sedang mencari informasi..."
-        ):
-
-            try:
-
-                # -----------------------------------------
-                # PROSES RAG
-                # -----------------------------------------
-
-                llm_config = get_llm_config()
-
-                result = pipeline.generate_answer(
-                    question,
-                    top_k=TOP_K,
-                    **llm_config,
-                )
-
-
-                # -----------------------------------------
-                # AMBIL JAWABAN
-                # -----------------------------------------
-
-                answer = result.get(
-                    "answer",
-                    "Maaf, sistem tidak menemukan jawaban."
-                )
-
-
-                # -----------------------------------------
-                # AMBIL SUMBER
-                # -----------------------------------------
-
-                sources = result.get(
-                    "sources",
-                    []
-                )
-
-
-                # -----------------------------------------
-                # TAMPILKAN
-                # -----------------------------------------
-
-                render_answer(
-                    answer,
-                    sources,
-                    animate=True
-                )
-
-
-                # -----------------------------------------
-                # STATUS
-                # -----------------------------------------
-
-                terjawab = (
-                    "tidak menemukan"
-                    not in answer.lower()
-                )
-
-
-                # -----------------------------------------
-                # SKOR
-                # -----------------------------------------
-
-                if sources:
-
-                    skor_teratas = sources[
-                        0
-                    ].get(
-                        "score",
-                        0.0
-                    )
-
-                else:
-
-                    skor_teratas = 0.0
-
-
-                # -----------------------------------------
-                # SUMBER UTAMA
-                # -----------------------------------------
-
-                if (
-                    terjawab
-                    and sources
-                ):
-
-                    sumber_teratas = sources[
-                        0
-                    ].get(
-                        "source",
-                        ""
-                    )
-
-                else:
-
-                    sumber_teratas = ""
-
-
-                # -----------------------------------------
-                # LOGGING
-                # -----------------------------------------
-
-                log_question(
-                    question,
-                    terjawab,
-                    skor_teratas,
-                    sumber_teratas
-                )
-
-
-                # -----------------------------------------
-                # SIMPAN JAWABAN
-                # -----------------------------------------
-
-                st.session_state.messages.append(
-                    {
-                        "role": "assistant",
-                        "content": answer,
-                        "sources": sources
-                    }
-                )
-
-
-            except Exception as e:
-
-                st.error(
-                    "Maaf, terjadi kesalahan saat "
-                    "memproses pertanyaan."
-                )
-
-
-                with st.expander(
-                    "Detail error"
-                ):
-
-                    st.code(
-                        str(e)
-                    )
-
-
 
 
 
